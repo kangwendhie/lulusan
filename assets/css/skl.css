@@ -1,0 +1,91 @@
+/* Surat Keterangan Lulus — tata letak cetak */
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  background: #e5e7eb;
+  color: #111;
+  font-family: "Times New Roman", Times, serif;
+  font-size: 12pt;
+  line-height: 1.5;
+}
+.toolbar {
+  position: sticky; top: 0; z-index: 5;
+  display: flex; flex-wrap: wrap; gap: .6rem; align-items: center; justify-content: space-between;
+  padding: .7rem 1.2rem;
+  background: #0f172a; color: #e2e8f0;
+  font: 14px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+.toolbar button {
+  font: inherit; font-weight: 700;
+  padding: .55rem 1.1rem;
+  border: 0; border-radius: 10px;
+  background: linear-gradient(110deg, #6366f1, #22d3ee);
+  color: #fff; cursor: pointer;
+}
+.toolbar span { margin-right: .8rem; color: #fca5a5; }
+.sheet {
+  margin: 1.2rem auto;
+  padding: 14mm 18mm 14mm 22mm;
+  background: #fff;
+  box-shadow: 0 10px 40px rgba(0,0,0,.18);
+  position: relative;
+  page-break-after: always;
+  break-after: page;
+}
+.sheet:last-of-type { page-break-after: auto; break-after: auto; }
+
+.kop {
+  display: flex; align-items: center; gap: 4mm;
+  padding-bottom: 3mm;
+  border-bottom: 3px double #000;
+  text-align: center;
+}
+.kop-logo { width: 24mm; height: 24mm; object-fit: contain; flex: none; }
+.kop-text { flex: 1; }
+.kop-line { font-size: 12.5pt; font-weight: bold; text-transform: uppercase; line-height: 1.25; }
+.kop-school { font-size: 17pt; font-weight: bold; line-height: 1.25; letter-spacing: .5px; }
+.kop-small { font-size: 10pt; line-height: 1.3; }
+
+.doc-title { margin: 7mm 0 0; text-align: center; font-size: 14pt; text-decoration: underline; letter-spacing: 1px; }
+.doc-no { margin: 0 0 6mm; text-align: center; }
+.para { margin: 0 0 3mm; text-align: justify; }
+.para.center { text-align: center; margin-top: 3mm; }
+.data { border-collapse: collapse; margin: 1mm 0 2mm 8mm; }
+.data td { padding: .6mm 1.5mm; vertical-align: top; }
+.data .k { width: 58mm; }
+.data .c { width: 4mm; }
+.data .v { font-weight: bold; }
+.verdict {
+  width: max-content;
+  margin: 1mm auto 4mm;
+  padding: 1.5mm 14mm;
+  border: 2px solid #000;
+  font-size: 20pt; font-weight: bold; letter-spacing: 4px;
+}
+
+.sign { display: flex; justify-content: space-between; align-items: flex-end; margin-top: 8mm; }
+.photo {
+  width: 30mm; height: 40mm;
+  border: 1px solid #000;
+  display: grid; place-items: center; text-align: center;
+  font-size: 9pt; color: #555;
+  margin-left: 10mm;
+}
+.sign-box { width: 78mm; }
+.sign-space { position: relative; height: 26mm; }
+.sign-space .ttd { position: absolute; left: 6mm; top: 0; height: 26mm; max-width: 60mm; object-fit: contain; }
+.sign-space .stamp { position: absolute; left: -14mm; top: -2mm; height: 30mm; opacity: .9; object-fit: contain; }
+.sign-name { font-weight: bold; text-decoration: underline; }
+.doc-foot {
+  position: absolute; left: 22mm; right: 18mm; bottom: 8mm;
+  font: 8pt/1.3 system-ui, sans-serif; color: #888; text-align: center;
+}
+
+@media screen and (max-width: 860px) {
+  .sheet { transform-origin: top left; zoom: .55; }
+}
+@media print {
+  body { background: #fff; }
+  .toolbar { display: none; }
+  .sheet { margin: 0; box-shadow: none; }
+}

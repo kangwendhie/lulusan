@@ -1,0 +1,8 @@
+storage/*
+!storage/.htaccess
+!storage/.gitkeep
+!storage/index.html
+uploads/*
+!uploads/.htaccess
+!uploads/.gitkeep
+!uploads/index.html
