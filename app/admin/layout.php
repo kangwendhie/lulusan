@@ -12,6 +12,7 @@ function admin_nav(): array
         'impor' => ['Impor Data', 'upload'],
         'pengaturan' => ['Pengaturan', 'settings'],
         'skl' => ['Cetak SKL', 'printer'],
+        'kartu' => ['Kartu Login', 'key'],
         'log' => ['Log Akses', 'list'],
         'data' => ['Backup & Reset', 'database'],
         'akun' => ['Akun Admin', 'user'],
@@ -37,7 +38,7 @@ function admin_header(string $title, string $active = ''): void
 <?php if ($admin): ?>
 <aside class="side" id="side">
     <div class="side-brand">
-        <?php if ($s['logo'] !== ''): ?>
+        <?php if (upload_url($s['logo']) !== ''): ?>
             <img src="<?= e(upload_url($s['logo'])) ?>" alt="">
         <?php else: ?>
             <span class="side-logo"><?= icon('cap', 20) ?></span>

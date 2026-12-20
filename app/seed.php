@@ -21,10 +21,10 @@ function seed_contoh(PDO $pdo, string $now): void
         ['12-001-011-7', '0081234511', '2311', 'Bagus Setiawan', 'L', 'Bandung', '2008-06-06', 'XII IPS 2', 'IPS', 'Eko Prasetyo', 'LULUS', '80,45', null],
         ['12-001-012-6', '0081234512', '2312', 'Zahra Khairunnisa', 'P', 'Bekasi', '2008-10-28', 'XII IPS 2', 'IPS', 'Hendra Gunawan', 'LULUS', '90,15', null],
     ];
-    $st = $pdo->prepare('INSERT INTO siswa (nomor_peserta, nisn, nis, nama, jk, tempat_lahir, tanggal_lahir, kelas, jurusan, nama_ortu, status, nilai, keterangan, created_at, updated_at)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)');
+    $st = $pdo->prepare('INSERT INTO siswa (nomor_peserta, nisn, nis, nama, jk, tempat_lahir, tanggal_lahir, kelas, jurusan, nama_ortu, status, nilai, keterangan, password, created_at, updated_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)');
     foreach ($data as $r) {
         $r[0] = strtoupper($r[0]);
-        $st->execute(array_merge($r, [$now, $now]));
+        $st->execute(array_merge($r, [generate_password(), $now, $now]));
     }
 }

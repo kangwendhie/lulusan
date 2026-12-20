@@ -62,9 +62,14 @@ function asset(string $path): string
     return url_to($path) . '?v=' . $v;
 }
 
+/** URL file di uploads/, atau '' bila kosong/filenya sudah tidak ada. */
 function upload_url(string $file): string
 {
-    return $file === '' ? '' : url_to('uploads/' . rawurlencode($file));
+    $file = basename($file);
+    if ($file === '' || !is_file(UPLOAD_DIR . '/' . $file)) {
+        return '';
+    }
+    return url_to('uploads/' . rawurlencode($file)) . '?v=' . filemtime(UPLOAD_DIR . '/' . $file);
 }
 
 function admin_url(string $page = 'dashboard', array $params = []): string
@@ -398,17 +403,20 @@ function initials(string $nama): string
  * Simpan gambar unggahan ke folder uploads/. Mengembalikan nama file baru
  * atau null bila tidak ada file yang diunggah.
  */
-function upload_image(string $field, string $prefix): ?string
+function upload_image(string $field, string $prefix, int $maxMb = 2): ?string
 {
     $f = $_FILES[$field] ?? null;
     if (!$f || ($f['error'] ?? UPLOAD_ERR_NO_FILE) === UPLOAD_ERR_NO_FILE) {
         return null;
     }
+    if (in_array($f['error'], [UPLOAD_ERR_INI_SIZE, UPLOAD_ERR_FORM_SIZE], true)) {
+        throw new RuntimeException('Ukuran gambar melebihi batas unggah server (upload_max_filesize). Perkecil gambar atau naikkan batasnya di pengaturan PHP aaPanel.');
+    }
     if ($f['error'] !== UPLOAD_ERR_OK || !is_uploaded_file($f['tmp_name'])) {
         throw new RuntimeException('Gagal mengunggah gambar (kode ' . (int)$f['error'] . ').');
     }
-    if ($f['size'] > 2 * 1024 * 1024) {
-        throw new RuntimeException('Ukuran gambar maksimal 2 MB.');
+    if ($f['size'] > $maxMb * 1024 * 1024) {
+        throw new RuntimeException('Ukuran gambar maksimal ' . $maxMb . ' MB.');
     }
     $info = @getimagesize($f['tmp_name']);
     $ext = match ($info[2] ?? 0) {
@@ -478,6 +486,9 @@ function icon(string $name, int $size = 20): string
         'info' => '<circle cx="12" cy="12" r="9"/><path d="M12 16v-4M12 8h.01"/>',
         'lock' => '<rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',
         'cap' => '<path d="M22 10 12 5 2 10l10 5 10-5Z"/><path d="M6 12v5c3 3 9 3 12 0v-5"/>',
+        'key' => '<circle cx="7.5" cy="15.5" r="4.5"/><path d="m10.7 12.3 9.8-9.8"/><path d="m16 7 3 3"/><path d="m19 4 2 2"/>',
+        'image' => '<rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.1-3.1a2 2 0 0 0-2.8 0L6 21"/>',
+        'eye-off' => '<path d="M9.9 4.2A10 10 0 0 1 12 4c6.5 0 10 8 10 8a17.6 17.6 0 0 1-2.2 3.2"/><path d="M6.6 6.6A17.5 17.5 0 0 0 2 12s3.5 8 10 8a9.7 9.7 0 0 0 5.4-1.6"/><path d="M14.1 14.1a3 3 0 1 1-4.2-4.2"/><path d="m2 2 20 20"/>',
         'eye' => '<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/>',
         'pin' => '<path d="M12 22s7-6.2 7-12a7 7 0 1 0-14 0c0 5.8 7 12 7 12Z"/><circle cx="12" cy="10" r="2.5"/>',
         'phone' => '<path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1 1 .4 1.9.7 2.8a2 2 0 0 1-.5 2.1L8 9.9a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.8.7a2 2 0 0 1 1.7 2Z"/>',
@@ -507,7 +518,28 @@ function icon(string $name, int $size = 20): string
 function siswa_fields(): array
 {
     return ['nomor_peserta', 'nisn', 'nis', 'nama', 'jk', 'tempat_lahir', 'tanggal_lahir', 'kelas', 'jurusan',
-        'nama_ortu', 'status', 'nilai', 'keterangan', 'tautan'];
+        'nama_ortu', 'password', 'status', 'nilai', 'keterangan', 'tautan'];
+}
+
+/** Password acak yang mudah dibaca (tanpa huruf/angka yang mirip: 0/o, 1/l/i). */
+function generate_password(int $len = 6): string
+{
+    $chars = 'abcdefghjkmnpqrstuvwxyz23456789';
+    $out = '';
+    for ($i = 0; $i < $len; $i++) {
+        $out .= $chars[random_int(0, strlen($chars) - 1)];
+    }
+    return $out;
+}
+
+/** Mode verifikasi saat siswa memeriksa hasil. */
+function verif_modes(): array
+{
+    return [
+        'tgl_lahir' => 'Nomor peserta/NISN + tanggal lahir',
+        'nis_password' => 'NIS + password',
+        'nomor' => 'Nomor peserta/NISN saja',
+    ];
 }
 
 /**
@@ -520,7 +552,7 @@ function siswa_clean(array $in, ?string $defaultStatus = 'LULUS', ?callable $par
     $d = [];
     $d['nomor_peserta'] = nn(clean_key((string)($in['nomor_peserta'] ?? '')));
     $d['nisn'] = nn(preg_replace('/\s+/', '', (string)($in['nisn'] ?? '')));
-    $d['nis'] = nn((string)($in['nis'] ?? ''));
+    $d['nis'] = nn(clean_key((string)($in['nis'] ?? '')));
     $d['nama'] = trim(preg_replace('/\s+/', ' ', (string)($in['nama'] ?? '')) ?? '');
     $d['jk'] = normalize_jk($in['jk'] ?? null);
     $d['tempat_lahir'] = nn((string)($in['tempat_lahir'] ?? ''));
@@ -529,6 +561,7 @@ function siswa_clean(array $in, ?string $defaultStatus = 'LULUS', ?callable $par
     $d['kelas'] = nn((string)($in['kelas'] ?? ''));
     $d['jurusan'] = nn((string)($in['jurusan'] ?? ''));
     $d['nama_ortu'] = nn((string)($in['nama_ortu'] ?? ''));
+    $d['password'] = nn((string)($in['password'] ?? ''));
     $d['status'] = normalize_status((string)($in['status'] ?? ''), $defaultStatus);
     $d['nilai'] = nn((string)($in['nilai'] ?? ''));
     $d['keterangan'] = nn((string)($in['keterangan'] ?? ''));
@@ -537,8 +570,11 @@ function siswa_clean(array $in, ?string $defaultStatus = 'LULUS', ?callable $par
     if ($d['nama'] === '') {
         $err[] = 'Nama wajib diisi.';
     }
-    if ($d['nomor_peserta'] === null && $d['nisn'] === null) {
-        $err[] = 'Isi Nomor Peserta atau NISN (salah satu wajib).';
+    if ($d['nomor_peserta'] === null && $d['nisn'] === null && $d['nis'] === null) {
+        $err[] = 'Isi Nomor Peserta, NISN, atau NIS (minimal salah satu).';
+    }
+    if ($d['password'] !== null && (strlen($d['password']) < 4 || preg_match('/\s/', $d['password']))) {
+        $err[] = 'Password minimal 4 karakter dan tanpa spasi.';
     }
     if ($rawTgl !== '' && $d['tanggal_lahir'] === null) {
         $err[] = 'Format tanggal lahir tidak dikenali (' . $rawTgl . ').';
@@ -549,7 +585,7 @@ function siswa_clean(array $in, ?string $defaultStatus = 'LULUS', ?callable $par
     if ($d['tautan'] !== null && !preg_match('#^https?://#i', $d['tautan'])) {
         $err[] = 'Tautan dokumen harus diawali http:// atau https://';
     }
-    foreach (['nama' => 150, 'nomor_peserta' => 40, 'nisn' => 20, 'nis' => 30, 'keterangan' => 2000, 'tautan' => 500] as $k => $max) {
+    foreach (['nama' => 150, 'nomor_peserta' => 40, 'nisn' => 20, 'nis' => 30, 'password' => 64, 'keterangan' => 2000, 'tautan' => 500] as $k => $max) {
         if ($d[$k] !== null && strlen((string)$d[$k]) > $max) {
             $err[] = 'Isian ' . str_replace('_', ' ', $k) . ' terlalu panjang.';
         }
@@ -570,6 +606,12 @@ function siswa_conflict(array $d, ?int $exceptId = null): ?string
         $id = val('SELECT id FROM siswa WHERE nisn = ? AND id <> ?', [$d['nisn'], (int)$exceptId]);
         if ($id) {
             return 'NISN ' . $d['nisn'] . ' sudah dipakai siswa lain.';
+        }
+    }
+    if ($d['nis'] !== null) {
+        $id = val('SELECT id FROM siswa WHERE nis = ? AND id <> ?', [$d['nis'], (int)$exceptId]);
+        if ($id) {
+            return 'NIS ' . $d['nis'] . ' sudah dipakai siswa lain.';
         }
     }
     return null;

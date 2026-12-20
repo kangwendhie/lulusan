@@ -33,6 +33,7 @@ function db(): PDO
     static $pdo = null;
     if ($pdo === null) {
         $pdo = db_connect(db_file());
+        db_migrate($pdo);
     }
     return $pdo;
 }
@@ -89,6 +90,7 @@ CREATE TABLE IF NOT EXISTS siswa (
     kelas            TEXT,
     jurusan          TEXT,
     nama_ortu        TEXT,
+    password         TEXT,
     status           TEXT NOT NULL DEFAULT 'LULUS',
     nilai            TEXT,
     keterangan       TEXT,
@@ -102,6 +104,7 @@ CREATE TABLE IF NOT EXISTS siswa (
 CREATE INDEX IF NOT EXISTS ix_siswa_nomor ON siswa(nomor_peserta);
 CREATE INDEX IF NOT EXISTS ix_siswa_nisn ON siswa(nisn);
 CREATE INDEX IF NOT EXISTS ix_siswa_kelas ON siswa(kelas, nama);
+CREATE INDEX IF NOT EXISTS ix_siswa_nis ON siswa(nis);
 CREATE TABLE IF NOT EXISTS log_akses (
     id         INTEGER PRIMARY KEY AUTOINCREMENT,
     siswa_id   INTEGER,
@@ -114,6 +117,38 @@ CREATE TABLE IF NOT EXISTS log_akses (
 CREATE INDEX IF NOT EXISTS ix_log_ip ON log_akses(ip, hasil, waktu);
 CREATE INDEX IF NOT EXISTS ix_log_waktu ON log_akses(waktu);
 SQL);
+}
+
+const SCHEMA_VERSION = 2;
+
+/**
+ * Perbarui struktur database lama secara otomatis (mis. setelah update
+ * aplikasi atau memulihkan backup dari versi sebelumnya).
+ */
+function db_migrate(PDO $pdo): void
+{
+    $v = (int)$pdo->query("SELECT value FROM settings WHERE key = 'schema_version'")->fetchColumn();
+    if ($v >= SCHEMA_VERSION) {
+        return;
+    }
+    $pdo->beginTransaction();
+    try {
+        if ($v < 2) {
+            $cols = array_column($pdo->query('PRAGMA table_info(siswa)')->fetchAll(PDO::FETCH_ASSOC), 'name');
+            if (!in_array('password', $cols, true)) {
+                $pdo->exec('ALTER TABLE siswa ADD COLUMN password TEXT');
+            }
+            $pdo->exec('CREATE INDEX IF NOT EXISTS ix_siswa_nis ON siswa(nis)');
+            // NIS disimpan rapi (huruf besar, tanpa spasi) agar cocok saat login
+            $pdo->exec("UPDATE siswa SET nis = UPPER(REPLACE(TRIM(nis), ' ', '')) WHERE nis IS NOT NULL");
+            $pdo->exec("UPDATE siswa SET nis = NULL WHERE nis = ''");
+        }
+        $pdo->prepare('INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)')->execute(['schema_version', (string)SCHEMA_VERSION]);
+        $pdo->commit();
+    } catch (Throwable $e) {
+        $pdo->rollBack();
+        throw $e;
+    }
 }
 
 /* --------------------------------------------------------------- pengaturan */
@@ -146,10 +181,13 @@ function default_settings(): array
         'pesan_ditunda' => 'Status kelulusan Anda masih dalam proses. Silakan hubungi wali kelas atau bagian kesiswaan sekolah.',
         'mode_verifikasi' => 'tgl_lahir',
         'label_nomor' => 'Nomor Peserta / NISN',
+        'label_nis' => 'NIS',
         'tampil_nilai' => '0',
         'label_nilai' => 'Rata-rata Nilai',
         'tampil_statistik' => '0',
         'tema' => 'aurora',
+        'latar' => '',
+        'latar_gelap' => '60',
         'footer' => '',
         'batas_percobaan' => '20',
         'percaya_proxy' => '0',

@@ -24,7 +24,7 @@ admin_header('Masuk');
 ?>
 <div class="auth-card">
     <div class="auth-brand">
-        <?php if ($s['logo'] !== ''): ?>
+        <?php if (upload_url($s['logo']) !== ''): ?>
             <img src="<?= e(upload_url($s['logo'])) ?>" alt="">
         <?php else: ?>
             <span class="side-logo"><?= icon('cap', 26) ?></span>

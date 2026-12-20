@@ -37,7 +37,10 @@ if (isset($_GET['ulang'])) {
 $error = null;
 $oldKey = '';
 $oldTgl = ['d' => '', 'm' => '', 'y' => ''];
-$verifTgl = $s['mode_verifikasi'] === 'tgl_lahir';
+$mode = array_key_exists($s['mode_verifikasi'], verif_modes()) ? $s['mode_verifikasi'] : 'tgl_lahir';
+$verifTgl = $mode === 'tgl_lahir';
+$verifPass = $mode === 'nis_password';
+$labelKey = $verifPass ? $s['label_nis'] : $s['label_nomor'];
 
 if (is_post()) {
     $oldKey = str_cut(input_str('nomor'), 40);
@@ -60,15 +63,25 @@ if (is_post()) {
             $y = (int)$oldTgl['y'];
             $tgl = checkdate($m, $d, $y) ? sprintf('%04d-%02d-%02d', $y, $m, $d) : null;
         }
-        if ($key === '' || strlen($key) < 3) {
-            $error = 'Masukkan ' . $s['label_nomor'] . ' dengan benar.';
+        $pass = trim((string)($_POST['password'] ?? ''));
+        if ($key === '' || strlen($key) < 2) {
+            $error = 'Masukkan ' . $labelKey . ' dengan benar.';
         } elseif ($verifTgl && $tgl === null) {
             $error = 'Pilih tanggal lahir dengan lengkap.';
+        } elseif ($verifPass && $pass === '') {
+            $error = 'Masukkan password Anda.';
         } else {
-            $found = rows('SELECT * FROM siswa WHERE nomor_peserta = ? OR nisn = ? LIMIT 5', [$key, $key]);
+            $found = $verifPass
+                ? rows('SELECT * FROM siswa WHERE nis = ? LIMIT 5', [$key])
+                : rows('SELECT * FROM siswa WHERE nomor_peserta = ? OR nisn = ? LIMIT 5', [$key, $key]);
             $siswa = null;
             foreach ($found as $f) {
-                if (!$verifTgl || (string)$f['tanggal_lahir'] === $tgl) {
+                $ok = match ($mode) {
+                    'tgl_lahir' => (string)$f['tanggal_lahir'] === $tgl,
+                    'nis_password' => (string)$f['password'] !== '' && hash_equals((string)$f['password'], $pass),
+                    default => true,
+                };
+                if ($ok) {
                     $siswa = $f;
                     break;
                 }
@@ -86,9 +99,11 @@ if (is_post()) {
             if (!$preview) {
                 log_akses(null, $key, 'gagal');
             }
-            $error = $verifTgl
-                ? 'Data tidak ditemukan. Periksa kembali ' . $s['label_nomor'] . ' dan tanggal lahir Anda.'
-                : 'Data tidak ditemukan. Periksa kembali ' . $s['label_nomor'] . ' Anda.';
+            $error = match ($mode) {
+                'tgl_lahir' => 'Data tidak ditemukan. Periksa kembali ' . $labelKey . ' dan tanggal lahir Anda.',
+                'nis_password' => $labelKey . ' atau password salah. Periksa kembali, perhatikan huruf besar/kecil.',
+                default => 'Data tidak ditemukan. Periksa kembali ' . $labelKey . ' Anda.',
+            };
         }
     }
 }
@@ -105,6 +120,8 @@ if ($s['tampil_statistik'] === '1' && $st['state'] !== 'belum') {
 
 $theme = array_key_exists($s['tema'], theme_list()) ? $s['tema'] : 'aurora';
 $logo = $s['logo'] !== '' ? upload_url($s['logo']) : '';
+$latar = $s['latar'] !== '' ? upload_url($s['latar']) : '';
+$shade = max(0, min(95, (int)$s['latar_gelap'])) / 100;
 $title = $s['judul'] . ' ' . $s['nama_sekolah'];
 $tahunIni = (int)now_dt()->format('Y');
 
@@ -124,11 +141,16 @@ $tahunIni = (int)now_dt()->format('Y');
 <?php else: ?>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%8E%93%3C/text%3E%3C/svg%3E">
 <?php endif; ?>
+<?php if ($latar): ?><link rel="preload" href="<?= e($latar) ?>" as="image"><?php endif; ?>
 <link rel="preload" href="<?= e(asset('assets/fonts/PlusJakartaSans.woff2')) ?>" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="<?= e(asset('assets/css/app.css')) ?>">
 </head>
 <body class="theme-<?= e($theme) ?> state-<?= e($hasil ? 'hasil' : $st['state']) ?>">
-<div class="bg" aria-hidden="true">
+<div class="bg<?= $latar ? ' has-photo' : '' ?>" aria-hidden="true">
+    <?php if ($latar): ?>
+        <span class="photo" style="background-image: url('<?= e($latar) ?>')"></span>
+        <span class="photo-shade" style="opacity: <?= e((string)$shade) ?>"></span>
+    <?php endif; ?>
     <span class="blob b1"></span><span class="blob b2"></span><span class="blob b3"></span>
     <span class="grid"></span>
 </div>
@@ -212,7 +234,7 @@ $tahunIni = (int)now_dt()->format('Y');
                 <?php if ((string)$hasil['tautan'] !== '' && preg_match('#^https?://#i', (string)$hasil['tautan'])): ?>
                     <a class="btn btn-ghost" href="<?= e($hasil['tautan']) ?>" target="_blank" rel="noopener noreferrer"><?= icon('link', 18) ?> Unduh Dokumen</a>
                 <?php endif; ?>
-                <a class="btn btn-ghost" href="<?= e(url_to('index.php?ulang=1')) ?>"><?= icon('refresh', 18) ?> Cek nomor lain</a>
+                <a class="btn btn-ghost" href="<?= e(url_to('index.php?ulang=1')) ?>"><?= icon($verifPass ? 'logout' : 'refresh', 18) ?> <?= $verifPass ? 'Keluar' : 'Cek nomor lain' ?></a>
             </div>
         </section>
 
@@ -250,7 +272,11 @@ $tahunIni = (int)now_dt()->format('Y');
         <section class="card form-card">
             <h2>Cek Hasil Kelulusan</h2>
             <p class="muted">
-                Masukkan <?= e($s['label_nomor']) ?><?= $verifTgl ? ' dan tanggal lahir' : '' ?> sesuai data sekolah.
+                <?php if ($verifPass): ?>
+                    Masuk dengan <?= e($labelKey) ?> dan password yang dibagikan oleh sekolah.
+                <?php else: ?>
+                    Masukkan <?= e($labelKey) ?><?= $verifTgl ? ' dan tanggal lahir' : '' ?> sesuai data sekolah.
+                <?php endif; ?>
             </p>
 
             <?php if ($error): ?>
@@ -260,12 +286,22 @@ $tahunIni = (int)now_dt()->format('Y');
             <form method="post" action="<?= e(url_to('index.php')) ?>" class="check-form" data-check-form autocomplete="off" novalidate>
                 <?= csrf_field() ?>
                 <label class="field">
-                    <span><?= e($s['label_nomor']) ?></span>
+                    <span><?= e($labelKey) ?></span>
                     <div class="input-icon">
-                        <?= icon('search', 20) ?>
-                        <input type="text" name="nomor" value="<?= e($oldKey) ?>" placeholder="Contoh: 12-001-001-8 atau 0081234567" required maxlength="40" inputmode="text" autocapitalize="characters" spellcheck="false" autofocus>
+                        <?= icon($verifPass ? 'user' : 'search', 20) ?>
+                        <input type="text" name="nomor" value="<?= e($oldKey) ?>" placeholder="<?= $verifPass ? 'Masukkan ' . e($labelKey) . ' Anda' : 'Contoh: 12-001-001-8 atau 0081234567' ?>" required maxlength="40" inputmode="text" autocapitalize="characters" spellcheck="false" autofocus<?= $verifPass ? ' autocomplete="username"' : '' ?>>
                     </div>
                 </label>
+                <?php if ($verifPass): ?>
+                    <label class="field">
+                        <span>Password</span>
+                        <div class="input-icon has-toggle">
+                            <?= icon('key', 20) ?>
+                            <input type="password" name="password" placeholder="Masukkan password" required maxlength="64" autocapitalize="off" autocorrect="off" spellcheck="false" autocomplete="current-password" data-password>
+                            <button type="button" class="pw-toggle" data-pw-toggle aria-label="Tampilkan password" title="Tampilkan password"><span class="show"><?= icon('eye', 20) ?></span><span class="hide"><?= icon('eye-off', 20) ?></span></button>
+                        </div>
+                    </label>
+                <?php endif; ?>
                 <?php if ($verifTgl): ?>
                     <fieldset class="field">
                         <legend>Tanggal Lahir</legend>
@@ -286,7 +322,7 @@ $tahunIni = (int)now_dt()->format('Y');
                     </fieldset>
                 <?php endif; ?>
                 <button type="submit" class="btn btn-primary btn-lg btn-block" data-submit>
-                    <?= icon('search', 20) ?> <span>Lihat Hasil</span>
+                    <?= icon($verifPass ? 'lock' : 'search', 20) ?> <span><?= $verifPass ? 'Masuk &amp; Lihat Hasil' : 'Lihat Hasil' ?></span>
                 </button>
             </form>
             <?php if ($stat && (int)$stat['total'] > 0): ?>

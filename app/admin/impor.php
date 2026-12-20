@@ -1,12 +1,12 @@
 <?php
 declare(strict_types=1);
 
-$templateCols = ['nomor_peserta', 'nisn', 'nis', 'nama', 'jk', 'tempat_lahir', 'tanggal_lahir', 'kelas', 'jurusan', 'nama_ortu', 'status', 'nilai', 'keterangan', 'tautan'];
+$templateCols = ['nomor_peserta', 'nisn', 'nis', 'password', 'nama', 'jk', 'tempat_lahir', 'tanggal_lahir', 'kelas', 'jurusan', 'nama_ortu', 'status', 'nilai', 'keterangan', 'tautan'];
 
 if (input_str('template') === '1') {
     send_csv('template-data-kelulusan.csv', $templateCols, [
-        ['12-001-001-8', '0081234567', '2101', 'Ahmad Fauzi', 'L', 'Bandung', '15-03-2009', 'XII IPA 1', 'IPA', 'Budi Santoso', 'LULUS', '86,75', '', ''],
-        ['12-001-002-7', '0087654321', '2102', 'Siti Aminah', 'P', 'Garut', '02-11-2008', 'XII IPS 1', 'IPS', 'Hasan', 'TIDAK LULUS', '', 'Silakan temui wali kelas.', ''],
+        ['12-001-001-8', '0081234567', '2101', 'k7m2qa', 'Ahmad Fauzi', 'L', 'Bandung', '15-03-2009', 'XII IPA 1', 'IPA', 'Budi Santoso', 'LULUS', '86,75', '', ''],
+        ['12-001-002-7', '0087654321', '2102', '', 'Siti Aminah', 'P', 'Garut', '02-11-2008', 'XII IPS 1', 'IPS', 'Hasan', 'TIDAK LULUS', '', 'Silakan temui wali kelas.', ''],
     ]);
 }
 
@@ -23,6 +23,7 @@ $alias = [
     'keterangan_lulus' => 'status', 'hasil' => 'status', 'status_kelulusan' => 'status', 'kelulusan' => 'status',
     'rata_rata' => 'nilai', 'nilai_rata_rata' => 'nilai', 'rerata' => 'nilai', 'nilai_akhir' => 'nilai',
     'catatan' => 'keterangan', 'pesan' => 'keterangan',
+    'pass' => 'password', 'kata_sandi' => 'password', 'sandi' => 'password', 'pin' => 'password', 'password_login' => 'password',
     'link' => 'tautan', 'url' => 'tautan', 'link_dokumen' => 'tautan',
 ];
 
@@ -30,6 +31,7 @@ $report = null;
 if (is_post()) {
     $mode = input_str('mode') === 'ganti' ? 'ganti' : 'gabung';
     $defStatus = normalize_status(input_str('status_default'), 'LULUS');
+    $genPass = isset($_POST['buat_password']);
     try {
         $f = $_FILES['file'] ?? null;
         if (!$f || $f['error'] !== UPLOAD_ERR_OK || !is_uploaded_file($f['tmp_name'])) {
@@ -69,14 +71,15 @@ if (is_post()) {
                 $report['error'][] = 'Baris ' . $line . ($d['nama'] !== '' ? ' (' . $d['nama'] . ')' : '') . ': ' . implode(' ', $err);
                 continue;
             }
-            foreach ([$d['nomor_peserta'] ? 'n:' . $d['nomor_peserta'] : null, $d['nisn'] ? 's:' . $d['nisn'] : null] as $k) {
+            $keys = [$d['nomor_peserta'] ? 'n:' . $d['nomor_peserta'] : null, $d['nisn'] ? 's:' . $d['nisn'] : null, $d['nis'] ? 'i:' . $d['nis'] : null];
+            foreach ($keys as $k) {
                 if ($k !== null && isset($seen[$k])) {
                     $report['lewat']++;
-                    $report['error'][] = 'Baris ' . $line . ' (' . $d['nama'] . '): nomor peserta/NISN sama dengan baris ' . $seen[$k] . ' di file ini.';
+                    $report['error'][] = 'Baris ' . $line . ' (' . $d['nama'] . '): nomor peserta/NISN/NIS sama dengan baris ' . $seen[$k] . ' di file ini.';
                     continue 2;
                 }
             }
-            foreach ([$d['nomor_peserta'] ? 'n:' . $d['nomor_peserta'] : null, $d['nisn'] ? 's:' . $d['nisn'] : null] as $k) {
+            foreach ($keys as $k) {
                 if ($k !== null) {
                     $seen[$k] = $line;
                 }
@@ -88,6 +91,9 @@ if (is_post()) {
             }
             if (!$existing && $d['nisn']) {
                 $existing = val('SELECT id FROM siswa WHERE nisn = ?', [$d['nisn']]);
+            }
+            if (!$existing && $d['nis']) {
+                $existing = val('SELECT id FROM siswa WHERE nis = ?', [$d['nis']]);
             }
             if ($existing) {
                 // kolom yang tidak ada atau kosong di file tidak menimpa data lama
@@ -102,9 +108,20 @@ if (is_post()) {
                     $report['error'][] = 'Baris ' . $line . ' (' . $d['nama'] . '): ' . $c2;
                     continue;
                 }
+                if ($genPass && (string)$d['password'] === '') {
+                    $d['password'] = generate_password();
+                }
                 siswa_update((int)$existing, $d);
                 $report['ubah']++;
             } else {
+                if ($genPass && (string)$d['password'] === '') {
+                    $d['password'] = generate_password();
+                }
+                if ($c2 = siswa_conflict($d)) {
+                    $report['lewat']++;
+                    $report['error'][] = 'Baris ' . $line . ' (' . $d['nama'] . '): ' . $c2;
+                    continue;
+                }
                 siswa_insert($d);
                 $report['baru']++;
             }
@@ -146,12 +163,13 @@ if ($report && $report['error']): ?>
         <label class="fld"><span>Status bila kolom status kosong</span>
             <select name="status_default"><?php foreach (status_list() as $k => $v): ?><option value="<?= e($k) ?>"><?= e($v) ?></option><?php endforeach; ?></select>
         </label>
+        <label class="check"><input type="checkbox" name="buat_password" value="1" <?= setting('mode_verifikasi') === 'nis_password' ? 'checked' : '' ?>> Buatkan password acak untuk siswa yang kolom password-nya kosong</label>
         <button class="btn btn-primary"><?= icon('upload', 16) ?> Impor sekarang</button>
     </form>
 
     <section class="panel">
         <h3>Format file</h3>
-        <p>Baris pertama berisi judul kolom. Urutan kolom bebas, hanya <code>nama</code> dan salah satu dari <code>nomor_peserta</code>/<code>nisn</code> yang wajib.</p>
+        <p>Baris pertama berisi judul kolom. Urutan kolom bebas, hanya <code>nama</code> dan salah satu dari <code>nomor_peserta</code>/<code>nisn</code>/<code>nis</code> yang wajib.</p>
         <p><a class="btn btn-light" href="<?= e(admin_url('impor', ['template' => 1])) ?>"><?= icon('download', 16) ?> Unduh template CSV</a></p>
         <div class="table-wrap">
             <table class="table table-sm">
@@ -159,7 +177,8 @@ if ($report && $report['error']): ?>
                 <tbody>
                 <tr><td><code>nomor_peserta</code></td><td>Nomor peserta ujian</td></tr>
                 <tr><td><code>nisn</code></td><td>NISN (format sel sebagai <b>Teks</b> agar angka 0 di depan tidak hilang)</td></tr>
-                <tr><td><code>nis</code></td><td>Nomor induk siswa</td></tr>
+                <tr><td><code>nis</code></td><td>Nomor induk siswa (dipakai untuk login mode NIS + password)</td></tr>
+                <tr><td><code>password</code></td><td>Password login siswa (opsional, bisa dibuat otomatis)</td></tr>
                 <tr><td><code>nama</code></td><td>Nama lengkap <b>(wajib)</b></td></tr>
                 <tr><td><code>jk</code></td><td>L / P</td></tr>
                 <tr><td><code>tempat_lahir</code></td><td>Tempat lahir</td></tr>

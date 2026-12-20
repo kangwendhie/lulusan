@@ -67,6 +67,25 @@ a { color: inherit; }
   mask-image: radial-gradient(ellipse at 50% 30%, #000 20%, transparent 75%);
   -webkit-mask-image: radial-gradient(ellipse at 50% 30%, #000 20%, transparent 75%);
 }
+/* foto sekolah sebagai latar */
+.photo {
+  position: absolute; inset: -2%;
+  background-size: cover; background-position: center;
+  animation: slowzoom 40s ease-in-out infinite alternate;
+}
+.photo-shade {
+  position: absolute; inset: 0;
+  background:
+    radial-gradient(ellipse at 50% 35%, transparent 0%, var(--bg) 120%),
+    linear-gradient(180deg, color-mix(in srgb, var(--bg) 70%, transparent) 0%, var(--bg) 100%);
+  background-color: var(--bg);
+}
+.has-photo .blob { opacity: .22; mix-blend-mode: screen; }
+.has-photo .b3 { display: none; }
+.has-photo .grid { opacity: .5; }
+.has-photo ~ .topbar .brand-name, .has-photo ~ .wrap .lead, .has-photo ~ .foot { text-shadow: 0 1px 12px rgba(0,0,0,.55); }
+@keyframes slowzoom { from { transform: scale(1); } to { transform: scale(1.08); } }
+
 @keyframes float {
   0%   { transform: translate(0, 0) scale(1); }
   50%  { transform: translate(6vmax, 4vmax) scale(1.08); }
@@ -216,6 +235,30 @@ input[type=text], select {
   transition: border-color .2s, box-shadow .2s, background .2s;
 }
 .input-icon input { padding-left: 3rem; letter-spacing: .03em; }
+.has-toggle input { padding-right: 3.2rem; }
+input[type=password] {
+  width: 100%;
+  font: inherit; font-size: 1.05rem; font-weight: 600;
+  color: var(--text);
+  background: rgba(5, 9, 22, .55);
+  border: 1px solid rgba(255,255,255,.14);
+  border-radius: 14px;
+  padding: .95rem 1rem .95rem 3rem;
+  outline: none;
+  transition: border-color .2s, box-shadow .2s, background .2s;
+}
+.pw-toggle {
+  position: absolute; right: .45rem; top: 50%; transform: translateY(-50%);
+  display: grid; place-items: center;
+  width: 42px; height: 42px;
+  border: 0; border-radius: 10px;
+  background: transparent; color: var(--muted);
+  cursor: pointer;
+}
+.pw-toggle:hover { color: var(--text); background: rgba(255,255,255,.06); }
+.pw-toggle .ic { position: static; transform: none; }
+.pw-toggle .hide, .pw-toggle.on .show { display: none; }
+.pw-toggle.on .hide { display: inline; }
 input::placeholder { color: #66708e; font-weight: 500; letter-spacing: 0; }
 input:focus, select:focus {
   border-color: var(--c2);

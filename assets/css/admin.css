@@ -311,3 +311,13 @@ input[type=file] { font: inherit; font-size: .85rem; max-width: 100%; }
   .top .chip { display: none; }
   .info-actions { margin-left: 0; }
 }
+
+/* ------------------------------------------------------------ v1.1 */
+.img-prev.img-wide { width: 200px; height: 112px; }
+.img-prev.img-wide img { width: 100%; height: 100%; object-fit: cover; }
+.img-row > .stack-sm { min-width: 0; }
+.bg-setting .fld:last-child { max-width: 520px; }
+.bg-setting { display: grid; grid-template-columns: 1fr; gap: 1.2rem; padding: 1rem; border: 1px solid var(--line); border-radius: 12px; background: #fafbfe; align-items: center; }
+input[type=range] { width: 100%; accent-color: var(--pri); }
+.pw-cell { display: flex; gap: .4rem; }
+.pw-cell input { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }

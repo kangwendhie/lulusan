@@ -94,6 +94,18 @@
     });
   }
 
+  /* ---------- tampilkan/sembunyikan password ---------- */
+  Array.prototype.forEach.call(document.querySelectorAll('[data-pw-toggle]'), function (btn) {
+    var inp = btn.parentNode.querySelector('[data-password]');
+    btn.addEventListener('click', function () {
+      var show = inp.type === 'password';
+      inp.type = show ? 'text' : 'password';
+      btn.classList.toggle('on', show);
+      btn.setAttribute('aria-label', show ? 'Sembunyikan password' : 'Tampilkan password');
+      inp.focus();
+    });
+  });
+
   /* ---------- confetti ---------- */
   var celebrate = document.querySelector('[data-confetti]');
   var canvas = document.querySelector('canvas.confetti');

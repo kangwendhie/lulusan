@@ -16,16 +16,17 @@ if (!isset($tabs[$tab])) {
 $fields = [
     'identitas' => ['nama_sekolah', 'npsn', 'kop_instansi', 'alamat', 'kota', 'telepon', 'email', 'website', 'tahun_pelajaran'],
     'jadwal' => ['waktu_buka', 'waktu_tutup', 'zona_waktu'],
-    'tampilan' => ['judul', 'subjudul', 'tema', 'info_sebelum', 'info_tutup', 'pesan_lulus', 'pesan_tidak_lulus', 'pesan_ditunda', 'label_nilai', 'footer'],
+    'tampilan' => ['judul', 'subjudul', 'tema', 'latar_gelap', 'info_sebelum', 'info_tutup', 'pesan_lulus', 'pesan_tidak_lulus', 'pesan_ditunda', 'label_nilai', 'footer'],
     'skl' => ['skl_judul', 'skl_nomor', 'skl_pembuka', 'skl_penutup', 'skl_tanggal', 'skl_kertas', 'kepala_jabatan', 'kepala_nama', 'kepala_nip'],
-    'keamanan' => ['mode_verifikasi', 'label_nomor', 'batas_percobaan'],
+    'keamanan' => ['mode_verifikasi', 'label_nomor', 'label_nis', 'batas_percobaan'],
 ];
 $checkboxes = [
     'tampilan' => ['tampil_nilai', 'tampil_statistik'],
     'skl' => ['skl_aktif', 'skl_pasfoto'],
     'keamanan' => ['percaya_proxy'],
 ];
-$images = ['identitas' => ['logo'], 'skl' => ['ttd', 'stempel']];
+$images = ['identitas' => ['logo'], 'tampilan' => ['latar'], 'skl' => ['ttd', 'stempel']];
+$imageMaxMb = ['latar' => 8];
 
 $errors = [];
 if (is_post()) {
@@ -63,8 +64,11 @@ if (is_post()) {
             }
         }
     }
-    if ($tab === 'tampilan' && !isset(theme_list()[$save['tema']])) {
-        $save['tema'] = 'aurora';
+    if ($tab === 'tampilan') {
+        if (!isset(theme_list()[$save['tema']])) {
+            $save['tema'] = 'aurora';
+        }
+        $save['latar_gelap'] = (string)max(0, min(95, (int)$save['latar_gelap']));
     }
     if ($tab === 'skl') {
         $save['skl_kertas'] = $save['skl_kertas'] === 'F4' ? 'F4' : 'A4';
@@ -73,7 +77,12 @@ if (is_post()) {
         }
     }
     if ($tab === 'keamanan') {
-        $save['mode_verifikasi'] = $save['mode_verifikasi'] === 'nomor' ? 'nomor' : 'tgl_lahir';
+        if (!isset(verif_modes()[$save['mode_verifikasi']])) {
+            $save['mode_verifikasi'] = 'tgl_lahir';
+        }
+        if ($save['label_nis'] === '') {
+            $save['label_nis'] = 'NIS';
+        }
         $save['batas_percobaan'] = (string)max(3, min(500, (int)$save['batas_percobaan']));
         if ($save['label_nomor'] === '') {
             $save['label_nomor'] = 'Nomor Peserta / NISN';
@@ -87,7 +96,7 @@ if (is_post()) {
                     delete_upload(setting($img));
                     $save[$img] = '';
                 }
-                $new = upload_image($img, $img);
+                $new = upload_image($img, $img, $imageMaxMb[$img] ?? 2);
                 if ($new !== null) {
                     delete_upload(setting($img));
                     $save[$img] = $new;
@@ -107,13 +116,13 @@ if (is_post()) {
 $s = is_post() ? array_merge(settings(), array_map('strval', array_intersect_key($_POST, settings()))) : settings();
 $st = announce_state();
 
-function img_field(string $name, string $label, string $current, string $hint): void
+function img_field(string $name, string $label, string $current, string $hint, bool $wide = false): void
 {
     ?>
     <div class="fld img-fld">
         <span><?= e($label) ?></span>
         <div class="img-row">
-            <div class="img-prev"><?php if ($current !== ''): ?><img src="<?= e(upload_url($current)) ?>" alt=""><?php else: ?><small>Belum ada</small><?php endif; ?></div>
+            <div class="img-prev<?= $wide ? ' img-wide' : '' ?>"><?php if (upload_url($current) !== ''): ?><img src="<?= e(upload_url($current)) ?>" alt=""><?php elseif ($current !== ''): ?><small>File hilang, unggah ulang</small><?php else: ?><small>Belum ada</small><?php endif; ?></div>
             <div class="stack-sm">
                 <input type="file" name="<?= e($name) ?>" accept="image/png,image/jpeg,image/webp,image/gif">
                 <small class="hint"><?= e($hint) ?></small>
@@ -179,6 +188,14 @@ admin_header('Pengaturan', 'pengaturan');
             <?php endforeach; ?>
         </div>
     </div>
+    <div class="span-2 bg-setting">
+        <?php img_field('latar', 'Gambar latar (foto sekolah)', $s['latar'], 'JPG/PNG/WEBP mendatar, disarankan lebar ≥ 1600 px, maks. 8 MB. Kosongkan untuk memakai latar animasi bawaan.', true); ?>
+        <label class="fld">
+            <span>Kegelapan lapisan di atas foto: <b data-range-out><?= (int)$s['latar_gelap'] ?>%</b></span>
+            <input type="range" name="latar_gelap" min="0" max="95" step="5" value="<?= (int)$s['latar_gelap'] ?>" data-range>
+            <small class="hint">Makin gelap, teks makin mudah dibaca. 50–70% biasanya pas untuk foto gedung sekolah.</small>
+        </label>
+    </div>
     <label class="fld span-2"><span>Info saat hitung mundur</span><textarea name="info_sebelum" rows="2"><?= e($s['info_sebelum']) ?></textarea></label>
     <label class="fld span-2"><span>Pesan untuk siswa LULUS</span><textarea name="pesan_lulus" rows="3"><?= e($s['pesan_lulus']) ?></textarea></label>
     <label class="fld span-2"><span>Pesan untuk siswa TIDAK LULUS</span><textarea name="pesan_tidak_lulus" rows="3"><?= e($s['pesan_tidak_lulus']) ?></textarea></label>
@@ -210,10 +227,18 @@ admin_header('Pengaturan', 'pengaturan');
 
 <?php elseif ($tab === 'keamanan'): ?>
     <div class="fld span-2"><span>Cara siswa memeriksa hasil</span>
-        <label class="radio"><input type="radio" name="mode_verifikasi" value="tgl_lahir" <?= $s['mode_verifikasi'] !== 'nomor' ? 'checked' : '' ?>> <span><b>Nomor peserta/NISN + tanggal lahir</b> (disarankan) — orang lain tidak bisa mengintip hasil hanya dengan menebak nomor.</span></label>
+        <label class="radio"><input type="radio" name="mode_verifikasi" value="tgl_lahir" <?= $s['mode_verifikasi'] === 'tgl_lahir' ? 'checked' : '' ?>> <span><b>Nomor peserta/NISN + tanggal lahir</b> — orang lain tidak bisa mengintip hasil hanya dengan menebak nomor.</span></label>
+        <label class="radio"><input type="radio" name="mode_verifikasi" value="nis_password" <?= $s['mode_verifikasi'] === 'nis_password' ? 'checked' : '' ?>> <span><b>NIS + password</b> (paling aman) — tiap siswa memakai password yang dibagikan sekolah. Buat password otomatis dan cetak kartu login di menu <a href="<?= e(admin_url('kartu')) ?>">Kartu Login</a>.</span></label>
         <label class="radio"><input type="radio" name="mode_verifikasi" value="nomor" <?= $s['mode_verifikasi'] === 'nomor' ? 'checked' : '' ?>> <span><b>Nomor peserta/NISN saja</b></span></label>
     </div>
-    <label class="fld"><span>Label kolom nomor</span><input type="text" name="label_nomor" value="<?= e($s['label_nomor']) ?>"></label>
+    <?php
+    $tanpaPass = (int)val("SELECT COUNT(*) FROM siswa WHERE password IS NULL OR password = ''");
+    $tanpaNis = (int)val("SELECT COUNT(*) FROM siswa WHERE nis IS NULL OR nis = ''");
+    if ($s['mode_verifikasi'] === 'nis_password' && ($tanpaPass || $tanpaNis)): ?>
+        <div class="span-2 alert alert-warning"><?= icon('alert', 18) ?> <span><?= $tanpaPass ?> siswa belum punya password dan <?= $tanpaNis ?> siswa belum punya NIS. Mereka tidak bisa masuk. <a href="<?= e(admin_url('kartu')) ?>">Buat password otomatis</a>.</span></div>
+    <?php endif; ?>
+    <label class="fld"><span>Label kolom nomor (mode nomor peserta/NISN)</span><input type="text" name="label_nomor" value="<?= e($s['label_nomor']) ?>"></label>
+    <label class="fld"><span>Label kolom NIS (mode NIS + password)</span><input type="text" name="label_nis" value="<?= e($s['label_nis']) ?>" placeholder="NIS"></label>
     <label class="fld"><span>Batas percobaan gagal per IP (10 menit)</span><input type="number" name="batas_percobaan" min="3" max="500" value="<?= e($s['batas_percobaan']) ?>"><small class="hint">Naikkan bila banyak siswa memakai Wi-Fi yang sama.</small></label>
     <label class="check span-2"><input type="checkbox" name="percaya_proxy" value="1" <?= $s['percaya_proxy'] === '1' ? 'checked' : '' ?>> Situs berada di belakang Cloudflare/reverse proxy (baca IP asli dari header <code>CF-Connecting-IP</code> / <code>X-Forwarded-For</code>)</label>
     <p class="hint span-2">Aktifkan pilihan terakhir hanya bila memang memakai proxy. Bila tidak, header tersebut bisa dipalsukan untuk menghindari pembatasan.</p>

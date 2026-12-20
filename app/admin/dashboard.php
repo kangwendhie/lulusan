@@ -36,6 +36,12 @@ if ($total === 0) {
 if (!$st['open']) {
     $warnings[] = 'Waktu buka pengumuman belum diatur. Atur di <a href="' . e(admin_url('pengaturan')) . '">Pengaturan</a>.';
 }
+if ($s['mode_verifikasi'] === 'nis_password') {
+    $tanpa = (int)val("SELECT COUNT(*) FROM siswa WHERE password IS NULL OR password = '' OR nis IS NULL OR nis = ''");
+    if ($tanpa > 0) {
+        $warnings[] = $tanpa . ' siswa belum punya NIS atau password, sehingga tidak bisa login. Buka <a href="' . e(admin_url('kartu')) . '">Kartu Login</a> untuk membuat password.';
+    }
+}
 if (!is_https()) {
     $warnings[] = 'Situs belum memakai HTTPS. Aktifkan SSL (Let\'s Encrypt) di aaPanel agar data siswa terlindungi.';
 }

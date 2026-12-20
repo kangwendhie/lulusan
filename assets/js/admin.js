@@ -94,6 +94,25 @@
     if (target) { tick(); } else { mini.textContent = '–'; }
   }
 
+  // nilai slider
+  $$('[data-range]').forEach(function (r) {
+    var out = r.closest('.fld').querySelector('[data-range-out]');
+    r.addEventListener('input', function () { if (out) { out.textContent = r.value + '%'; } });
+  });
+
+  // buat password acak di formulir siswa
+  $$('[data-gen-password]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      var chars = 'abcdefghjkmnpqrstuvwxyz23456789', out = '';
+      var buf = new Uint32Array(6);
+      (window.crypto || window.msCrypto).getRandomValues(buf);
+      for (var i = 0; i < 6; i++) { out += chars[buf[i] % chars.length]; }
+      var inp = document.querySelector('[name="' + b.getAttribute('data-gen-password') + '"]');
+      inp.value = out;
+      inp.focus();
+    });
+  });
+
   // tutup notifikasi otomatis
   $$('.alert-success[data-dismiss]').forEach(function (a) {
     setTimeout(function () { a.style.transition = 'opacity .4s'; a.style.opacity = '0'; setTimeout(function () { a.remove(); }, 400); }, 5000);

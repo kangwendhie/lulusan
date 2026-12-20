@@ -77,6 +77,7 @@ if (!$installed && $ready && is_post()) {
                 'waktu_buka' => $v['waktu_buka'],
                 'zona_waktu' => $v['zona_waktu'],
                 'skl_tanggal' => substr($v['waktu_buka'], 0, 10),
+                'schema_version' => (string)SCHEMA_VERSION,
             ]);
             foreach ($values as $k => $val) {
                 $set->execute([$k, (string)$val]);

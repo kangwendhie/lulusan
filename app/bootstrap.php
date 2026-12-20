@@ -11,7 +11,7 @@ if (PHP_VERSION_ID < 80000) {
 }
 
 define('APP_ROOT', dirname(__DIR__));
-define('APP_VERSION', '1.0.0');
+define('APP_VERSION', '1.1.0');
 define('STORAGE_DIR', APP_ROOT . '/storage');
 define('UPLOAD_DIR', APP_ROOT . '/uploads');
 define('CONFIG_FILE', STORAGE_DIR . '/config.php');

@@ -17,7 +17,7 @@ require APP_ROOT . '/app/spreadsheet.php';
 
 $pages = [
     'login', 'logout', 'dashboard', 'siswa', 'siswa_form', 'impor', 'ekspor',
-    'pengaturan', 'log', 'skl', 'akun', 'data',
+    'pengaturan', 'log', 'skl', 'kartu', 'akun', 'data',
 ];
 $p = (string)($_GET['p'] ?? 'dashboard');
 if (!in_array($p, $pages, true)) {

@@ -25,6 +25,12 @@ if (is_post()) {
         } elseif (isset($statuses[$aksi])) {
             q("UPDATE siswa SET status = ?, updated_at = ? WHERE id IN ($in)", array_merge([$aksi, now_str()], $ids));
             flash('success', count($ids) . ' siswa diubah menjadi ' . $statuses[$aksi] . '.');
+        } elseif ($aksi === 'buat_password') {
+            $st = db()->prepare('UPDATE siswa SET password = ?, updated_at = ? WHERE id = ?');
+            foreach ($ids as $id) {
+                $st->execute([generate_password(), now_str(), $id]);
+            }
+            flash('success', 'Password baru dibuat untuk ' . count($ids) . ' siswa. Cetak kartu login di menu Kartu Login.');
         } elseif ($aksi === 'reset_lihat') {
             q("UPDATE siswa SET dilihat = 0, dilihat_pertama = NULL, dilihat_terakhir = NULL WHERE id IN ($in)", $ids);
             flash('success', 'Riwayat dilihat untuk ' . count($ids) . ' siswa direset.');
@@ -110,6 +116,7 @@ admin_header('Data Siswa', 'siswa');
             <select name="aksi" required>
                 <option value="">Aksi untuk yang dipilih…</option>
                 <?php foreach ($statuses as $k => $v): ?><option value="<?= e($k) ?>">Ubah status: <?= e($v) ?></option><?php endforeach; ?>
+                <option value="buat_password">Buat password baru</option>
                 <option value="reset_lihat">Reset riwayat dilihat</option>
                 <option value="hapus">Hapus</option>
             </select>
@@ -121,12 +128,12 @@ admin_header('Data Siswa', 'siswa');
             <thead>
             <tr>
                 <th class="chk"><input type="checkbox" data-check-all aria-label="Pilih semua"></th>
-                <th>Nama</th><th>No. Peserta</th><th>NISN</th><th>Tgl Lahir</th><th>Kelas</th><th>Status</th><th class="num">Dilihat</th><th></th>
+                <th>Nama</th><th>No. Peserta</th><th>NISN</th><th>NIS</th><th>Tgl Lahir</th><th>Kelas</th><th>Status</th><th class="num">Dilihat</th><th></th>
             </tr>
             </thead>
             <tbody>
             <?php if (!$list): ?>
-                <tr><td colspan="9" class="empty">Tidak ada data siswa.</td></tr>
+                <tr><td colspan="10" class="empty">Tidak ada data siswa.</td></tr>
             <?php endif; ?>
             <?php foreach ($list as $r): ?>
                 <tr>
@@ -134,6 +141,7 @@ admin_header('Data Siswa', 'siswa');
                     <td><a href="<?= e(admin_url('siswa_form', ['id' => $r['id']])) ?>" class="strong"><?= e($r['nama']) ?></a><?php if ($r['keterangan']): ?> <span class="tag" title="<?= e($r['keterangan']) ?>">catatan</span><?php endif; ?></td>
                     <td class="mono"><?= e($r['nomor_peserta']) ?></td>
                     <td class="mono"><?= e($r['nisn']) ?></td>
+                    <td class="mono"><?= e($r['nis']) ?><?php if ((string)$r['password'] === ''): ?> <span class="tag" title="Belum punya password login">tanpa password</span><?php endif; ?></td>
                     <td class="nowrap"><?= e($r['tanggal_lahir'] ? date('d-m-Y', strtotime($r['tanggal_lahir'])) : '') ?></td>
                     <td><?= e(trim($r['kelas'] . ($r['jurusan'] ? ' · ' . $r['jurusan'] : ''), ' ·')) ?></td>
                     <td><span class="badge badge-<?= $r['status'] === 'LULUS' ? 'ok' : ($r['status'] === 'TIDAK LULUS' ? 'no' : 'warn') ?>"><?= e($statuses[$r['status']] ?? $r['status']) ?></span></td>

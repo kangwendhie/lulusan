@@ -58,7 +58,13 @@ admin_header($siswa ? 'Ubah Data Siswa' : 'Tambah Siswa', 'siswa');
     <label class="fld span-2"><span>Nama lengkap <i>*</i></span><input type="text" name="nama" value="<?= e($data['nama']) ?>" required maxlength="150"></label>
     <label class="fld"><span>Nomor peserta</span><input type="text" name="nomor_peserta" value="<?= e($data['nomor_peserta']) ?>" maxlength="40" class="mono"></label>
     <label class="fld"><span>NISN</span><input type="text" name="nisn" value="<?= e($data['nisn']) ?>" maxlength="20" inputmode="numeric" class="mono"></label>
-    <label class="fld"><span>NIS</span><input type="text" name="nis" value="<?= e($data['nis']) ?>" maxlength="30"></label>
+    <label class="fld"><span>NIS</span><input type="text" name="nis" value="<?= e($data['nis']) ?>" maxlength="30" class="mono"></label>
+    <label class="fld"><span>Password login siswa</span>
+        <div class="pw-cell">
+            <input type="text" name="password" value="<?= e($data['password']) ?>" maxlength="64" autocomplete="off" spellcheck="false" placeholder="<?= setting('mode_verifikasi') === 'nis_password' ? 'wajib untuk login NIS + password' : 'opsional' ?>">
+            <button type="button" class="btn btn-light" data-gen-password="password" title="Buat password acak"><?= icon('key', 16) ?> Buat</button>
+        </div>
+    </label>
     <label class="fld"><span>Jenis kelamin</span>
         <select name="jk"><option value="">–</option><option value="L" <?= $data['jk'] === 'L' ? 'selected' : '' ?>>Laki-laki</option><option value="P" <?= $data['jk'] === 'P' ? 'selected' : '' ?>>Perempuan</option></select>
     </label>
@@ -67,7 +73,7 @@ admin_header($siswa ? 'Ubah Data Siswa' : 'Tambah Siswa', 'siswa');
     <label class="fld"><span>Kelas</span><input type="text" name="kelas" value="<?= e($data['kelas']) ?>" list="dl-kelas" placeholder="mis. XII IPA 1"></label>
     <label class="fld"><span>Jurusan / Program</span><input type="text" name="jurusan" value="<?= e($data['jurusan']) ?>" list="dl-jurusan"></label>
     <label class="fld span-2"><span>Nama orang tua / wali</span><input type="text" name="nama_ortu" value="<?= e($data['nama_ortu']) ?>"></label>
-    <p class="hint span-2">Isi minimal salah satu dari Nomor Peserta atau NISN. Siswa memakai nomor tersebut (dan tanggal lahir, bila verifikasi tanggal lahir aktif) untuk melihat hasil.</p>
+    <p class="hint span-2">Isi minimal salah satu dari Nomor Peserta, NISN, atau NIS. Cara siswa masuk mengikuti <a href="<?= e(admin_url('pengaturan', ['tab' => 'keamanan'])) ?>">mode verifikasi</a>: nomor peserta/NISN + tanggal lahir, atau NIS + password.</p>
 
     <h3 class="span-2">Hasil kelulusan</h3>
     <div class="fld span-2"><span>Status <i>*</i></span>
